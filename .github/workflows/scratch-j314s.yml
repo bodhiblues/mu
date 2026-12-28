@@ -1,0 +1,66 @@
+name: scratch-j314s
+
+# Scratch build for a fork branch. Not for upstream.
+on:
+  push:
+    branches: [ 'ci/**' ]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: j314s ${{ matrix.name }}
+    runs-on: macos-15
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: default
+            args: ''
+          - name: csm
+            args: '--with csm'
+
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          submodules: true
+          fetch-depth: 1
+
+      - name: Initialize required MU_BASECORE nested submodules
+        run: |
+          set -eu
+          git -C MU_BASECORE submodule update --init --depth 1 \
+            BaseTools/Source/C/BrotliCompress/brotli \
+            MdeModulePkg/Library/BrotliCustomDecompressLib/brotli \
+            MdePkg/Library/BaseFdtLib/libfdt
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install build dependencies
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: '1'
+          HOMEBREW_NO_INSTALLED_DEPENDENTS_CHECK: '1'
+        run: brew install llvm lld acpica nasm
+
+      - name: Build and seal
+        env:
+          ARGS: ${{ matrix.args }}
+          NTASI_MU_OUTPUT_ROOT: ${{ github.workspace }}/build-out
+        run: |
+          set -eu
+          sh Tools/mu-build j314s $ARGS
+
+      - name: Hashes
+        if: always()
+        run: find build-out -path '*artifacts*' -type f -exec shasum -a 256 {} + || true
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mu-j314s-${{ matrix.name }}
+          path: build-out/**/artifacts/**
+          if-no-files-found: warn
