@@ -10,17 +10,22 @@ permissions:
 
 jobs:
   build:
-    name: j314s ${{ matrix.name }}
+    name: ${{ matrix.device }} ${{ matrix.name }}
     runs-on: macos-15
     timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
         include:
-          - name: default
+          - device: j314s
+            name: default
             args: ''
-          - name: csm
+          - device: j314s
+            name: csm
             args: '--with csm'
+          - device: j516c
+            name: csm
+            args: '--with csm --without storage --without wireless'
 
     steps:
       - uses: actions/checkout@v5
@@ -48,11 +53,12 @@ jobs:
 
       - name: Build and seal
         env:
+          DEVICE: ${{ matrix.device }}
           ARGS: ${{ matrix.args }}
           NTASI_MU_OUTPUT_ROOT: ${{ github.workspace }}/build-out
         run: |
           set -eu
-          sh Tools/mu-build j314s $ARGS
+          sh Tools/mu-build "$DEVICE" $ARGS
 
       - name: Hashes
         if: always()
@@ -61,6 +67,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: mu-j314s-${{ matrix.name }}
+          name: mu-${{ matrix.device }}-${{ matrix.name }}
           path: build-out/**/artifacts/**
           if-no-files-found: warn
