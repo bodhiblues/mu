@@ -9,9 +9,20 @@ permissions:
   contents: read
 
 jobs:
+  probe:
+    name: runner probe ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 5
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ macos-15, macos-latest, macos-26 ]
+    steps:
+      - run: sw_vers && uname -m
+
   build:
     name: ${{ matrix.device }} ${{ matrix.name }}
-    runs-on: macos-15
+    runs-on: macos-14
     timeout-minutes: 45
     strategy:
       fail-fast: false
